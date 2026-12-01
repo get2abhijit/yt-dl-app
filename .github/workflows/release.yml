@@ -1,0 +1,61 @@
+name: Release (portable apps)
+
+# Push a tag like v2.0.0 to build the Windows / macOS / Linux bundles and publish a GitHub Release.
+# Run manually (Actions tab -> Run workflow) to just build the bundles as downloadable artifacts.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install Tk (Linux only)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-tk
+      - run: pip install -e ".[web,dev]"
+      - name: Build bundle (includes smoke test of the packaged app)
+        run: python scripts/build_exe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ matrix.os }}
+          path: |
+            dist/YT-DL-App-*.zip
+            dist/YT-DL-App-*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bundle-*
+          path: release
+          merge-multiple: true
+      - name: Checksums
+        run: cd release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" release/* --title "YT-DL App $TAG" --generate-notes \
+            --notes "Portable builds. Unzip and run YT-DL-App (GUI) or ytdl (command line). Read DISCLAIMER.md before use. Windows SmartScreen / macOS Gatekeeper may warn because the apps are not code-signed."

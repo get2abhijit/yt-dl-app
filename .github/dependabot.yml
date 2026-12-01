@@ -1,0 +1,11 @@
+# yt-dlp breaks whenever YouTube changes; weekly bumps keep the app (and release builds) current.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule: { interval: weekly }
+    groups:
+      python-deps: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: monthly }

@@ -1,0 +1,7 @@
+# One or more links per line. Lines starting with # (or text after #) are ignored.
+# Use it with:   ytdl download -f links.txt        (or "Load file..." in the GUI / web UI)
+#
+# A single video:
+https://www.youtube.com/watch?v=VIDEO_ID
+# A whole playlist (split into single videos automatically):
+https://www.youtube.com/playlist?list=PLAYLIST_ID

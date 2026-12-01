@@ -1,0 +1,7 @@
+{
+  "name": "yt-dl-app-ui-tests",
+  "private": true,
+  "description": "Drives the web UI's real JavaScript in jsdom against a live fake-backend server",
+  "scripts": { "test": "node run.js" },
+  "devDependencies": { "jsdom": "^24.1.0" }
+}

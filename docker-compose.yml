@@ -1,0 +1,17 @@
+# docker compose up -d   ->   http://localhost:8080
+# Set a token before exposing this beyond your own machine:  YTDL_ACCESS_TOKEN=... docker compose up -d
+services:
+  ytdl:
+    build: .
+    image: yt-dl-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"   # change to "8080:8080" only if you also set YTDL_ACCESS_TOKEN
+    environment:
+      YTDL_ACCESS_TOKEN: "${YTDL_ACCESS_TOKEN:-}"
+      YTDL_RETENTION_HOURS: "24"      # finished files are deleted from the server after this long
+      YTDL_MAX_PLAYLIST_ITEMS: "500"
+    volumes:
+      - ytdl-data:/data
+volumes:
+  ytdl-data:

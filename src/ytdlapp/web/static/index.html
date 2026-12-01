@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YT-DL App</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>YT-DL App</h1>
+    <span class="muted" id="version"></span>
+    <button class="link" id="open-terms" type="button">Terms &amp; responsible use</button>
+  </header>
+
+  <main>
+    <section class="notice" id="notice" role="note"></section>
+
+    <section class="card">
+      <h2>1. Add links</h2>
+      <p class="muted">Paste any number of video or playlist links, one per line. Playlists are split into single videos automatically.</p>
+      <textarea id="links" rows="6" spellcheck="false" placeholder="https://www.youtube.com/watch?v=...&#10;https://www.youtube.com/playlist?list=..."></textarea>
+      <div class="row">
+        <label class="btn secondary" for="file">Load links from a .txt file</label>
+        <input type="file" id="file" accept=".txt,text/plain" hidden>
+        <span class="muted" id="link-count"></span>
+      </div>
+
+      <div class="options">
+        <fieldset>
+          <legend>Download</legend>
+          <label><input type="radio" name="mode" value="video" checked> Video (MP4)</label>
+          <label><input type="radio" name="mode" value="audio"> Audio only</label>
+          <label><input type="radio" name="mode" value="both"> Both</label>
+        </fieldset>
+        <label>Max video quality
+          <select id="quality"></select>
+        </label>
+        <label>Audio format
+          <select id="audio_format"></select>
+        </label>
+        <label>Playlist: from item
+          <input type="number" id="pl-start" min="1" placeholder="1">
+        </label>
+        <label>to item
+          <input type="number" id="pl-end" min="1" placeholder="last">
+        </label>
+        <label class="inline"><input type="checkbox" id="noplaylist"> If a link points to a video inside a playlist, download only that video</label>
+      </div>
+
+      <label class="consent"><input type="checkbox" id="accept">
+        I own this content or have the rightsholder's permission to download it, and I accept the terms of responsible use.</label>
+      <div class="row">
+        <button class="btn primary" id="add" type="button">Add to queue &amp; start</button>
+        <span id="add-msg" class="msg" role="status" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Progress</h2>
+      <div id="cooldown" class="banner warn" hidden></div>
+      <div id="paused" class="banner" hidden>Paused: running items finish, nothing new starts.</div>
+      <div class="overall">
+        <div class="headline" id="headline">Nothing queued</div>
+        <div class="bar big"><div id="overall-bar"></div></div>
+        <div class="muted" id="overall-meta"></div>
+      </div>
+      <div class="row wrap">
+        <button class="btn" id="pause" type="button">Pause</button>
+        <button class="btn" id="cancel" type="button">Cancel all</button>
+        <button class="btn" id="retry" type="button">Retry failed</button>
+        <button class="btn" id="clear" type="button">Clear finished</button>
+        <a class="btn primary" id="zip" href="/api/zip" hidden>Download everything (ZIP)</a>
+      </div>
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>#</th><th>Title</th><th>Type</th><th>Status</th><th class="pcol">Progress</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="rows-note"></p>
+      <details>
+        <summary>Activity log (warnings &amp; errors)</summary>
+        <pre id="log"></pre>
+      </details>
+    </section>
+  </main>
+
+  <dialog id="terms-dialog">
+    <h2>Terms of responsible use</h2>
+    <pre id="terms-text"></pre>
+    <form method="dialog"><button class="btn primary">Close</button></form>
+  </dialog>
+
+  <dialog id="login-dialog">
+    <h2>Access token required</h2>
+    <p>This service is protected. Enter the access token you were given.</p>
+    <input type="password" id="token" autocomplete="current-password">
+    <p class="msg" id="login-msg"></p>
+    <button class="btn primary" id="login" type="button">Sign in</button>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>

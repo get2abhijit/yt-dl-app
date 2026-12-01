@@ -1,0 +1,131 @@
+name: Download in GitHub Actions
+
+# Run the downloader on a GitHub-hosted runner; nothing to install locally.
+#   Actions tab -> "Download in GitHub Actions" -> Run workflow -> paste links.
+# When it finishes, open the run and download the "downloads" artifact (a ZIP) to your computer.
+#
+# Read the limits in README.md ("Running in GitHub Actions") first. Short version:
+#  * YouTube often blocks data-centre IPs, so some or all downloads may fail with a bot check.
+#  * Artifacts are small-quota storage and expire; use a PRIVATE copy of this repository.
+#  * Only run it for content you have the right to download. You must tick the confirmation box.
+on:
+  workflow_dispatch:
+    inputs:
+      accept_terms:
+        description: "I own this content or have the rightsholder's permission, and I accept DISCLAIMER.md"
+        type: boolean
+        default: false
+      urls:
+        description: "Video / playlist links, separated by spaces or commas"
+        type: string
+        required: false
+      links_file:
+        description: "Optional: path to a links file inside this repository (e.g. links.txt)"
+        type: string
+        required: false
+      mode:
+        description: "What to download"
+        type: choice
+        options: [video, audio, both]
+        default: video
+      quality:
+        description: "Max video quality"
+        type: choice
+        options: [best, "1080", "720", "480", "360"]
+        default: "720"
+      audio_format:
+        description: "Audio format"
+        type: choice
+        options: [mp3, m4a, opus]
+        default: mp3
+      retention_days:
+        description: "Days to keep the artifact (1-7)"
+        type: choice
+        options: ["1", "3", "7"]
+        default: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    if: ${{ inputs.accept_terms }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install .   # brings yt-dlp, the Deno JS runtime and ffmpeg along
+
+      - name: Collect links
+        # Inputs reach the shell ONLY through environment variables (never interpolated into the script).
+        env:
+          URLS: ${{ inputs.urls }}
+          LINKS_FILE: ${{ inputs.links_file }}
+        run: |
+          set -euo pipefail
+          : > links.txt
+          if [ -n "${URLS:-}" ]; then
+            printf '%s\n' "$URLS" | tr ', ' '\n\n' >> links.txt
+          fi
+          if [ -n "${LINKS_FILE:-}" ]; then
+            case "$LINKS_FILE" in
+              /*|*..*) echo "::error::links_file must be a relative path inside the repository"; exit 2 ;;
+            esac
+            [ -f "$LINKS_FILE" ] || { echo "::error::links_file not found: $LINKS_FILE"; exit 2; }
+            cat -- "$LINKS_FILE" >> links.txt
+          fi
+          grep -q 'http' links.txt || { echo "::error::No links given (fill 'urls' or 'links_file')"; exit 2; }
+          echo "Links to process: $(grep -c 'http' links.txt)"
+
+      - name: Download
+        env:
+          MODE: ${{ inputs.mode }}
+          QUALITY: ${{ inputs.quality }}
+          AUDIO_FORMAT: ${{ inputs.audio_format }}
+        run: |
+          ytdl download --accept-terms -f links.txt -m "$MODE" -q "$QUALITY" -a "$AUDIO_FORMAT" \
+            -o downloads --failed-file failed-links.txt --summary-json summary.json
+
+      - name: Job summary
+        if: always()
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, pathlib
+          p = pathlib.Path("summary.json")
+          print("## Download report\n")
+          if not p.exists():
+              print("No summary was produced (the run stopped early; see the log).")
+          else:
+              tasks = json.loads(p.read_text())
+              by = {}
+              for t in tasks:
+                  by[t["status"]] = by.get(t["status"], 0) + 1
+              print(" | ".join(f"**{k}**: {v}" for k, v in sorted(by.items())) or "Nothing downloaded")
+              failed = [t for t in tasks if t["status"] == "failed"]
+              if failed:
+                  print("\n### Failed items\n")
+                  for t in failed[:50]:
+                      err = str(t.get("error", "")).replace("`", "'").replace("\n", " ")[:200]
+                      print(f"- `{t.get('url', '')[:100]}`: {err}")
+                  print("\nThe `failed-links.txt` file in the artifact can be pasted into a new run to retry only these.")
+          PY
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: downloads
+          path: |
+            downloads/
+            failed-links.txt
+            summary.json
+          retention-days: ${{ inputs.retention_days }}
+          compression-level: 0
+          if-no-files-found: warn

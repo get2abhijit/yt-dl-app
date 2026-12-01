@@ -1,0 +1,14 @@
+.git
+.github
+.devcontainer
+.venv
+venv*
+build
+dist
+**/__pycache__
+**/*.egg-info
+tests
+docs
+*.md
+!README.md
+node_modules
